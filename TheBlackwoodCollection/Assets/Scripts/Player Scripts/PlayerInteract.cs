@@ -26,6 +26,11 @@ public class PlayerInteract : NetworkBehaviour
     [SerializeField] private LayerMask interactionLayers = ~0;
     [SerializeField] private Camera playerCamera;
 
+    [Header("artifacts")]
+    public Key sootheKey = Key.E;
+    [SerializeField] private float sootheInterval = 0.1f;
+    private float nextSootheTime;
+
 
     private static readonly Key[] numberKeys =
     {
@@ -45,6 +50,8 @@ public class PlayerInteract : NetworkBehaviour
         if (!IsOwner) return;
         if (JournalUI.IsOpen) return;
 
+        if (PauseMenu.GameIsPaused || EndOfShiftScreen.IsShowing) return;
+
         Keyboard kb = Keyboard.current;
         if (kb == null) return;
 
@@ -52,6 +59,9 @@ public class PlayerInteract : NetworkBehaviour
 
         if (kb[pickupKey].wasPressedThisFrame) TryPickup();
         if (kb[dropKey].wasPressedThisFrame) DropServerRpc(inventory.selectedSlot);
+
+        HandleArtifactSoothe(kb);
+
         /*if (Keyboard.current.rKey.wasPressedThisFrame)
         {
 
@@ -80,6 +90,31 @@ public class PlayerInteract : NetworkBehaviour
     {
         int count = inventory.slots.Length;
         inventory.SelectSlot((inventory.selectedSlot + direction + count) % count);
+    }
+
+    // ----------Artifacts---------
+    //Hold the soothe key while looking at an artifact. One request is sent every sootheInterval seconfs
+    //the server checks range and decides the amount 
+
+    private void HandleArtifactSoothe(Keyboard kb)
+    {
+        if (!kb[sootheKey].isPressed) return;
+        if (Time.time < nextSootheTime) return;
+        if (playerCamera == null) return;
+
+        Transform cam = playerCamera.transform;
+        if (Physics.Raycast(cam.position, cam.forward, out RaycastHit hit, interactDistance, interactionLayers,
+            QueryTriggerInteraction.Ignore))
+        {
+            ArtifactBase artifact = hit.collider.GetComponentInParent<ArtifactBase>();
+
+            if (artifact != null)
+            {
+
+                artifact.RequestSootheRpc(1);
+                nextSootheTime = Time.time + sootheInterval;
+            }
+        }
     }
 
     // ---------- PICKUP ----------
