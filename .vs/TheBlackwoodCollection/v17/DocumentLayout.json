@@ -3,6 +3,10 @@
   "WorkspaceRootPath": "C:\\Projects\\TheBlackwoodCollection\\",
   "Documents": [
     {
+      "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Projects\\TheBlackwoodCollection\\TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\HeadlessMaiden_Script.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
+      "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\HeadlessMaiden_Script.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
+    },
+    {
       "AbsoluteMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|C:\\Projects\\TheBlackwoodCollection\\TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}",
       "RelativeMoniker": "D:0:0:{A2FE74E1-B743-11D0-AE1A-00A0C90FFFC3}|\u003CMiscFiles\u003E|solutionrelative:TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs||{A6C744A8-0E4A-4FC6-886A-064283054674}"
     }
@@ -19,12 +23,25 @@
             {
               "$type": "Document",
               "DocumentIndex": 0,
+              "Title": "HeadlessMaiden_Script.cs",
+              "DocumentMoniker": "C:\\Projects\\TheBlackwoodCollection\\TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\HeadlessMaiden_Script.cs",
+              "RelativeDocumentMoniker": "TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\HeadlessMaiden_Script.cs",
+              "ToolTip": "C:\\Projects\\TheBlackwoodCollection\\TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\HeadlessMaiden_Script.cs",
+              "RelativeToolTip": "TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\HeadlessMaiden_Script.cs",
+              "ViewState": "AgIAACsBAAAAAAAAAAAowFMBAAABAAAAAAAAAA==",
+              "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
+              "WhenOpened": "2026-12-14T18:39:54.11Z",
+              "EditorCaption": ""
+            },
+            {
+              "$type": "Document",
+              "DocumentIndex": 1,
               "Title": "Clock.cs",
               "DocumentMoniker": "C:\\Projects\\TheBlackwoodCollection\\TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs",
               "RelativeDocumentMoniker": "TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs",
               "ToolTip": "C:\\Projects\\TheBlackwoodCollection\\TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs",
               "RelativeToolTip": "TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs",
-              "ViewState": "AgIAAAAAAAAAAAAAAAAAAEgAAAABAAAAAAAAAA==",
+              "ViewState": "AgIAAFMAAAAAAAAAAAAowIcAAAABAAAAAAAAAA==",
               "Icon": "ae27a6b0-e345-4288-96df-5eaf394ee369.000738|",
               "WhenOpened": "2026-11-05T15:58:57.515Z",
               "EditorCaption": ""

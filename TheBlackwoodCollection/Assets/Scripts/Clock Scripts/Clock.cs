@@ -2,45 +2,106 @@ using System;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class GameClock : NetworkBehaviour
 {
+    public const string TargetSceneName = "MU-FRAME";
+
     [Header("References")]
     public TMP_Text clockText;
 
     [Header("Settings")]
-    [Tooltip("In-game seconds that pass per real second.")]
-    public float gameSecondsPerRealSecond = 12f;
+    [Tooltip("In-game seconds that pass per real second. 72 = 6 game hours in 5 real minutes.")]
+    public float gameSecondsPerRealSecond = 72f;
     [Tooltip("Hour the clock stops at (24h format). 6 = 6:00 AM.")]
     public int endHour = 6;
 
-    /// Fired once on each player's machine when the clock reaches the end time.
+    [Header("Debug")]
+    public bool debugLogs = true;
+
     public event Action OnClockFinished;
 
     public bool IsFinished { get; private set; }
     public float GameSeconds { get; private set; }
 
-    // The server's network time at the moment the clock started.
-    // Only the server can write it; everyone (including late joiners) can read it.
-    private readonly NetworkVariable<double> startTime = new NetworkVariable<double>(-1.0);
+    private readonly NetworkVariable<double> startTime = new NetworkVariable<double>(
+        -1.0,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
 
     public override void OnNetworkSpawn()
     {
-        if (IsServer)
-            startTime.Value = NetworkManager.ServerTime.Time;
+        if (clockText == null)
+        {
+            Debug.LogWarning($"[GameClock] clockText is missing on {gameObject.name}.", this);
+        }
+
+        if (IsServer && NetworkManager.Singleton != null && NetworkManager.Singleton.SceneManager != null)
+        {
+            NetworkManager.Singleton.SceneManager.OnSceneEvent += HandleSceneEvent;
+        }
+
+        // Covers cases where the player spawns directly inside MU-FRAME
+        if (IsServer && SceneManager.GetActiveScene().name == TargetSceneName)
+        {
+            StartClockNow();
+        }
+    }
+
+    public override void OnNetworkDespawn()
+    {
+        if (IsServer && NetworkManager.Singleton != null && NetworkManager.Singleton.SceneManager != null)
+        {
+            NetworkManager.Singleton.SceneManager.OnSceneEvent -= HandleSceneEvent;
+        }
+    }
+
+    private void HandleSceneEvent(SceneEvent sceneEvent)
+    {
+        if (!IsServer) return;
+
+        bool isLoadDone =
+            sceneEvent.SceneEventType == SceneEventType.LoadComplete ||
+            sceneEvent.SceneEventType == SceneEventType.LoadEventCompleted;
+
+        if (!isLoadDone) return;
+
+        string activeScene = SceneManager.GetActiveScene().name;
+        bool matchesScene = activeScene == TargetSceneName || sceneEvent.SceneName == TargetSceneName;
+
+        if (matchesScene && startTime.Value < 0)
+        {
+            StartClockNow();
+        }
+    }
+
+    public void StartClockNow()
+    {
+        if (!IsServer || NetworkManager.Singleton == null) return;
+
+        IsFinished = false;
+        GameSeconds = 0f;
+        startTime.Value = NetworkManager.Singleton.ServerTime.Time;
+
+        if (debugLogs)
+        {
+            Debug.Log($"[GameClock] Started at ServerTime={startTime.Value} in scene '{SceneManager.GetActiveScene().name}' at {gameSecondsPerRealSecond} gameSec/realSec.", this);
+        }
     }
 
     private void Start()
     {
-        UpdateText(); // shows 12:00 AM until the network is running
+        UpdateText();
     }
 
     private void Update()
     {
         if (IsFinished) return;
-        if (!IsSpawned || startTime.Value < 0) return;
+        if (!IsSpawned || NetworkManager.Singleton == null || startTime.Value < 0) return;
 
-        double elapsedReal = NetworkManager.ServerTime.Time - startTime.Value;
+        double elapsedReal = NetworkManager.Singleton.ServerTime.Time - startTime.Value;
         if (elapsedReal < 0) elapsedReal = 0;
 
         float endSeconds = endHour * 3600f;
@@ -60,6 +121,8 @@ public class GameClock : NetworkBehaviour
 
     private void UpdateText()
     {
+        if (clockText == null) return;
+
         int totalMinutes = (int)(GameSeconds / 60f);
         int hour24 = totalMinutes / 60;
         int minute = totalMinutes % 60;
