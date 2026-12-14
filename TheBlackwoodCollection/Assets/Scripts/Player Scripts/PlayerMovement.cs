@@ -9,10 +9,18 @@ public class PlayerMovement : NetworkBehaviour
     [SerializeField] private float WalkSpeed = 5.5f;
     [SerializeField] private float RunSpeed = 9.0f;
     [SerializeField] private float currentMoveSpeed = 0f;
+    [SerializeField][Min(0)] private float GravityMultiplier = 3f;
+    [SerializeField][Min(0)] private float JumpMultiplier = 1f;
+    private float vert_velocity = 0f;
+    private float wasGrounded = 0f;
+    private float jumpLimit = 0f;
+    private int groundMask = 0;
+    private bool isGravityOK = false;
     private CharacterController characterController;
 
     private InputAction moveInput;
     private InputAction sprintInput;
+    private InputAction jumpInput;
 
     public float maxStamina = 100f;
     public float currentStamina;
@@ -32,8 +40,10 @@ public class PlayerMovement : NetworkBehaviour
         characterController = GetComponent<CharacterController>();
         moveInput = InputSystem.actions.FindAction("Move");
         sprintInput = InputSystem.actions.FindAction("Sprint");
+        jumpInput = InputSystem.actions.FindAction("Jump");
         currentMoveSpeed = WalkSpeed;
         currentStamina = maxStamina;
+        groundMask = LayerMask.GetMask("Ground");
 
         if (!IsOwner)
         {
@@ -52,12 +62,46 @@ public class PlayerMovement : NetworkBehaviour
         if (JournalUI.IsOpen) return;
 
         Vector2 moveVector = moveInput.ReadValue<Vector2>();
+        ApplyJump();
         HandleMovement(moveVector);
         StartSprint();
         UpdateStaminaUI();
 
 
     } 
+
+    void FixedUpdate()
+    {
+        // Disable player gravity if the player isn't grounded and there's no floor collider below the player
+        if (!characterController.isGrounded && !Physics.Raycast(transform.position + Vector3.up, Vector3.down, 50f, groundMask))
+        {
+            isGravityOK = false;
+        }
+        else 
+            isGravityOK = true;
+    }
+
+    private void ApplyGravity()
+    {
+        // Set vertical velocity to 0 and don't apply gravity if isGravityOK == false
+        if (!isGravityOK)
+        {
+            vert_velocity = 0.0f;
+            return;
+        }
+        jumpLimit -= Time.deltaTime;
+        if (characterController.isGrounded && vert_velocity < 0.0f)
+        {
+            vert_velocity = 0.0f;
+            wasGrounded = 0.15f;
+        }
+        else
+        {
+            wasGrounded -= Time.deltaTime;
+            if (wasGrounded < 0.0f ) wasGrounded = 0.0f;
+            vert_velocity += Physics.gravity.y * GravityMultiplier * Time.deltaTime;
+        }
+    }
 
     private void HandleMovement(Vector2 moveVector)
     {
@@ -69,10 +113,12 @@ public class PlayerMovement : NetworkBehaviour
         Vector2 newSpeed = new Vector2(moveVector.y * currentMoveSpeed, moveVector.x * currentMoveSpeed);
 
         moveDirection = (forward * newSpeed.x) + (right * newSpeed.y);
-        moveDirection.y = oldY;
+        ApplyGravity();
+        moveDirection.y = vert_velocity;
 
         characterController.Move(moveDirection * Time.deltaTime);
     }
+
     private void StartSprint()
     {
         // Check if the input is pressed AND the player is not exhausted
@@ -120,6 +166,17 @@ public class PlayerMovement : NetworkBehaviour
                     currentStamina = Mathf.Clamp(currentStamina, 0f, maxStamina);
                 }
             }
+        }
+    }
+
+    private void ApplyJump()
+    {
+        // Checking that jump input was pressed, and that the controller was grounded (or recently on the grounded for coyote time)
+        if (jumpInput.IsPressed() && jumpLimit <= 0f && (characterController.isGrounded || wasGrounded > 0))
+        {
+            vert_velocity = -JumpMultiplier * Physics.gravity.y;
+            wasGrounded = -1.0f;
+            jumpLimit = 0.15f;
         }
     }
 

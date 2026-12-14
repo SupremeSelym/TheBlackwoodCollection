@@ -873,7 +873,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: d5a57f767e5e46a458fc5d3c628d0cbb, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Unity.Netcode.Runtime::Unity.Netcode.NetworkObject
-  GlobalObjectIdHash: 4127583411
+  GlobalObjectIdHash: 3412008087
   InScenePlacedSourceGlobalObjectIdHash: 917354123
   m_InScenePlacedDisabledByDefault: 0
   DeferredDespawnTick: 0
@@ -904,6 +904,8 @@ MonoBehaviour:
   WalkSpeed: 5.5
   RunSpeed: 12
   currentMoveSpeed: 0
+  GravityMultiplier: 3
+  JumpMultiplier: 1
   maxStamina: 100
   currentStamina: 0
   staminaDrainRate: 25

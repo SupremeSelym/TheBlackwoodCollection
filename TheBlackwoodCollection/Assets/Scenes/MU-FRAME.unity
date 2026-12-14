@@ -2016,7 +2016,7 @@ GameObject:
   - component: {fileID: 1006045837}
   - component: {fileID: 1006045836}
   - component: {fileID: 1006045835}
-  m_Layer: 0
+  m_Layer: 7
   m_Name: PHYSICS_FLOOR
   m_TagString: Untagged
   m_Icon: {fileID: 0}
