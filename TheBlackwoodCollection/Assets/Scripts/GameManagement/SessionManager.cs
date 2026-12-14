@@ -5,25 +5,58 @@ using Unity.Services.Authentication;
 using Unity.Services.Core;
 using Unity.Services.Multiplayer;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 public class SessionManager : MonoBehaviour
 {
+    public static SessionManager Instance { get; private set; }
+
+    [SerializeField] string menuScene = "LobbyScreen";
+    [SerializeField] string roomScene = "Lobby";
+
+    public string PlayerName { get; set; } = "Player";
+
+    const string NameKey = "name";
+    const string ReadyKey = "ready";
+
     ISession currentSession;
     IList<ISessionInfo> sessionList = new List<ISessionInfo>();
-    string sessionName = "My Game";
-    string joinCode = "";
-    bool busy;
 
-    public ISession CurrentSession => currentSession;
+    public ISession CurrentSession
+    {
+        get
+        {
+            if (currentSession != null) return currentSession;
 
-    void Awake() => DontDestroyOnLoad(gameObject);
+            // The SDK tracks joined sessions even if our await never returned
+            var joined = MultiplayerService.Instance?.Sessions;
+            if (joined != null)
+                foreach (var s in joined.Values) return s;
+
+            return null;
+        }
+    }
+    public IList<ISessionInfo> SessionList => sessionList;
+    public bool IsReady { get; private set; }
+
+    void Awake()
+    {
+        if (Instance != null && Instance != this) { Destroy(gameObject); return; }
+        Instance = this;
+        DontDestroyOnLoad(gameObject);
+    }
 
     async void Start()
     {
         await UnityServices.InitializeAsync();
 
+        MultiplayerService.Instance.SessionAdded += s => currentSession = s;
+        MultiplayerService.Instance.SessionRemoved += s => { if (currentSession == s) currentSession = null; };
+
         if (!AuthenticationService.Instance.IsSignedIn)
             await AuthenticationService.Instance.SignInAnonymouslyAsync();
+
+        IsReady = true;
     }
 
     // ---------- HOST ----------
@@ -34,12 +67,33 @@ public class SessionManager : MonoBehaviour
             Name = name,
             MaxPlayers = maxPlayers,
             IsPrivate = isPrivate
-        }.WithRelayNetwork();   // Relay + Netcode host startup handled for you
+        }.WithRelayNetwork();
 
         currentSession = await MultiplayerService.Instance.CreateSessionAsync(options);
-        Debug.Log($"Session created. Join code: {currentSession.Code}");
+        LoadRoomScene();
     }
 
+    void LoadRoomScene()
+    {
+        var nm = NetworkManager.Singleton;
+        if (nm != null && nm.IsServer)
+            nm.SceneManager.LoadScene(roomScene, LoadSceneMode.Single);
+    }
+
+    async Task OnSessionEntered()
+    {
+        try
+        {
+            currentSession.CurrentPlayer.SetProperty(NameKey,
+                new PlayerProperty(PlayerName, VisibilityPropertyOptions.Member));
+            currentSession.CurrentPlayer.SetProperty(ReadyKey,
+                new PlayerProperty("0", VisibilityPropertyOptions.Member));
+            await currentSession.SaveCurrentPlayerDataAsync();
+        }
+        catch (System.Exception e) { Debug.LogWarning(e); }
+
+        LoadRoomScene();
+    }
     // ---------- CLIENT ----------
     public async Task RefreshSessionList()
     {
@@ -59,10 +113,11 @@ public class SessionManager : MonoBehaviour
 
     public async Task QuickJoin()
     {
-        // Joins an open session, or creates one if none exists
         currentSession = await MultiplayerService.Instance.MatchmakeSessionAsync(
             new QuickJoinOptions { Timeout = System.TimeSpan.FromSeconds(10), CreateSession = true },
             new SessionOptions { MaxPlayers = 4 }.WithRelayNetwork());
+
+        LoadRoomScene();
     }
 
     // ---------- LEAVE ----------
@@ -78,12 +133,32 @@ public class SessionManager : MonoBehaviour
         catch (System.Exception e) { Debug.LogWarning(e); }
 
         currentSession = null;
-    } 
+        ReturnToMenu();
+    }
 
-    async void OnApplicationQuit() => await LeaveSession();
+    public void ReturnToMenu()
+    {
+        currentSession = null;
 
-    // ---------- TEST UI ----------
-    async void OnGUI()
+        var nm = NetworkManager.Singleton;
+        if (nm != null && nm.IsListening) nm.Shutdown();
+
+        SceneManager.LoadScene(menuScene);
+    }
+
+    async void OnApplicationQuit()
+    {
+        if (currentSession == null) return;
+        try
+        {
+            if (currentSession.IsHost) await currentSession.AsHost().DeleteAsync();
+            else await currentSession.LeaveAsync();
+        }
+        catch { }
+    }
+
+// ---------- TEST UI ----------
+    /*async void OnGUI()
     {
         if (busy) return;
         if (currentSession != null) return;
@@ -116,5 +191,5 @@ public class SessionManager : MonoBehaviour
         }
 
         GUILayout.EndArea();
-    }
+    }*/
 }

@@ -84,7 +84,7 @@ public class LobbyScreen : MonoBehaviour
     }
 
     // ---------- UI ----------
-    async void OnGUI()
+   /* async void OnGUI()
     {
         if (session == null || busy) return;
         if (SceneManager.GetActiveScene().name == gameScene) return;   // hide in-game
@@ -129,5 +129,5 @@ public class LobbyScreen : MonoBehaviour
         { busy = true; await sessions.LeaveSession(); busy = false; }
 
         GUILayout.EndArea();
-    }
+    }*/
 }
