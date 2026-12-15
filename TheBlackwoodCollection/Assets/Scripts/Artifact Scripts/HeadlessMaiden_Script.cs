@@ -1,6 +1,7 @@
 using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.InputSystem;
 
 public class HeadlessMaiden : ArtifactBase
 {
@@ -14,7 +15,7 @@ public class HeadlessMaiden : ArtifactBase
     [Tooltip("How close the Maiden gets to a player before stopping.")]
     [SerializeField] private float stoppingDistance = 1.75f;
 
-    [Tooltip("If true, moves even while Contained; if false, starts slow and speeds up as containment drops.")]
+    [Tooltip("If true, moves even while Contained; if false, only moves outside Contained.")]
     [SerializeField] private bool activeFromSpawn = true;
 
     [Header("Headless Maiden - Gaze Detection")]
@@ -24,22 +25,49 @@ public class HeadlessMaiden : ArtifactBase
     [Tooltip("Maximum distance a player can spot the Maiden from.")]
     [SerializeField] private float maxSightDistance = 30f;
 
-    [Tooltip("Layers that block a player's line of sight (e.g., walls/obstacles). Leave as Default/Nothing if not using layers.")]
+    [Tooltip("Layers that block a player's line of sight (e.g., walls/obstacles). Leave as Nothing if not using layers.")]
     [SerializeField] private LayerMask obstructionMask = 0;
 
     [Tooltip("Height offset for eye/target checks so raycasts don't clip the floor.")]
     [SerializeField] private float eyeHeightOffset = 1.5f;
 
+    [Header("Headless Maiden - Placeholder Containment & Breach")]
+    [Tooltip("Keyboard key used for quick placeholder soothing near the Maiden.")]
+    [SerializeField] private Key interactKey = Key.E;
+
+    [Tooltip("Default actionId sent to RequestSootheRpc when pressing the interact key.")]
+    [SerializeField] private int defaultSootheActionId = 1;
+
+    [Tooltip("Visual root or renderers to hide when she breaches containment.")]
+    [SerializeField] private GameObject visualRoot;
+
+    [Header("Headless Maiden - Debug Logs")]
+    [Tooltip("How often (in seconds) to print remaining time until breach in the Console.")]
+    [SerializeField] private float breachCountdownLogInterval = 1f;
+
     private readonly List<CharacterController> playerCache = new();
+    private readonly NetworkVariable<bool> isVanishedOnBreach = new(
+        false,
+        NetworkVariableReadPermission.Everyone,
+        NetworkVariableWritePermission.Server
+    );
+
+    private float nextBreachLogTimer;
 
     protected override void OnServerSpawn()
     {
-        // Containment starts at Data.MaxContainment in ArtifactBase.OnNetworkSpawn().
-        // Add any spawn-time server setup here if needed.
+        isVanishedOnBreach.Value = false;
+        nextBreachLogTimer = 0f;
+        SetMaidenVisibleServer(true);
     }
 
     protected override void OnServerTick(float dt)
     {
+        LogTimeUntilBreach(dt);
+
+        if (isVanishedOnBreach.Value)
+            return;
+
         if (!activeFromSpawn && State.Value == ArtifactState.Contained)
             return;
 
@@ -54,12 +82,123 @@ public class HeadlessMaiden : ArtifactBase
         MoveTowardPlayer(targetPlayer, dt);
     }
 
+    private void LateUpdate()
+    {
+        if (!IsSpawned || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            return;
+
+        if (Keyboard.current != null && Keyboard.current[interactKey].wasPressedThisFrame)
+        {
+            TrySootheLocalPlayer(defaultSootheActionId);
+        }
+    }
+
+    protected override void OnBreached()
+    {
+        // Placeholder breach behavior: disappear when containment breaks.
+        isVanishedOnBreach.Value = true;
+        SetMaidenVisibleServer(false);
+        Debug.Log($"[HeadlessMaiden] {gameObject.name} breached containment and disappeared.");
+    }
+
+    protected override void OnRestoreContainment()
+    {
+        // Bring her back if containment is restored while vanished from a breach.
+        if (isVanishedOnBreach.Value && State.Value != ArtifactState.Breached)
+        {
+            isVanishedOnBreach.Value = false;
+            SetMaidenVisibleServer(true);
+            Debug.Log($"[HeadlessMaiden] {gameObject.name} recontained and reappeared.");
+        }
+    }
+
+    protected override void OnStateChangedLocal(ArtifactState prev, ArtifactState next)
+    {
+        ApplyVisualVisibility(next != ArtifactState.Breached && !isVanishedOnBreach.Value);
+    }
+
+    /// <summary>
+    /// Can also be called externally by another interact script on the local player.
+    /// </summary>
+    public bool TrySootheLocalPlayer(int actionId = -1)
+    {
+        if (!IsSpawned || NetworkManager.Singleton == null)
+            return false;
+
+        NetworkObject localPlayerObj = NetworkManager.Singleton.LocalClient?.PlayerObject;
+        if (localPlayerObj == null)
+            return false;
+
+        CharacterController localCc = localPlayerObj.GetComponent<CharacterController>();
+        if (localCc == null)
+            return false;
+
+        float maxRange = data != null ? data.InteractRange : 3.5f;
+        float dist = Vector3.Distance(localCc.transform.position, transform.position);
+        if (dist > maxRange)
+            return false;
+
+        int resolvedActionId = actionId < 0 ? defaultSootheActionId : actionId;
+        Debug.Log($"[HeadlessMaiden] Interacted with {gameObject.name} (key={interactKey}, actionId={resolvedActionId}, distance={dist:F2}m, containment={Containment.Value:F1}).");
+        RequestSootheRpc(resolvedActionId);
+        return true;
+    }
+
+    private void LogTimeUntilBreach(float dt)
+    {
+        if (data == null || State.Value == ArtifactState.Breached)
+            return;
+
+        nextBreachLogTimer -= dt;
+        if (nextBreachLogTimer > 0f)
+            return;
+
+        nextBreachLogTimer = Mathf.Max(0.25f, breachCountdownLogInterval);
+
+        float breachContainment = data.BreachThreshold * data.MaxContainment;
+        float remainingContainment = Mathf.Max(0f, Containment.Value - breachContainment);
+        float decayRate = GetDecayRate();
+
+        if (decayRate <= 0.0001f)
+        {
+            Debug.Log($"[HeadlessMaiden] State={State.Value} | Containment={Containment.Value:F1}/{data.MaxContainment:F1} | Time until breach: Infinite (decay rate is 0).");
+            return;
+        }
+
+        float secondsUntilBreach = remainingContainment / decayRate;
+        Debug.Log($"[HeadlessMaiden] State={State.Value} | Containment={Containment.Value:F1}/{data.MaxContainment:F1} | Time until breach: {secondsUntilBreach:F1}s");
+    }
+
+    private void SetMaidenVisibleServer(bool visible)
+    {
+        ApplyVisualVisibility(visible);
+
+        if (TryGetComponent<CharacterController>(out var cc))
+        {
+            cc.enabled = visible;
+        }
+    }
+
+    private void ApplyVisualVisibility(bool visible)
+    {
+        if (visualRoot != null)
+        {
+            visualRoot.SetActive(visible);
+            return;
+        }
+
+        var renderers = GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+        {
+            renderers[i].enabled = visible;
+        }
+    }
+
     private void MoveTowardPlayer(CharacterController targetPlayer, float dt)
     {
         Vector3 currentPos = transform.position;
         Vector3 targetPos = targetPlayer.transform.position;
 
-        // Keep movement planar on XZ so she doesn't float or sink into the floor
         Vector3 flatTarget = new Vector3(targetPos.x, currentPos.y, targetPos.z);
         Vector3 toTarget = flatTarget - currentPos;
         float distance = toTarget.magnitude;
@@ -75,7 +214,6 @@ public class HeadlessMaiden : ArtifactBase
             speed *= agitatedOrBreachedSpeedMultiplier;
         }
 
-        // Move via CharacterController if attached, otherwise transform
         if (TryGetComponent<CharacterController>(out var selfController))
         {
             selfController.Move(direction * (speed * dt));
@@ -85,7 +223,6 @@ public class HeadlessMaiden : ArtifactBase
             transform.position += direction * (speed * dt);
         }
 
-        // Face the player while moving (when not being watched)
         if (direction.sqrMagnitude > 0.0001f)
         {
             Quaternion lookRot = Quaternion.LookRotation(direction, Vector3.up);
@@ -121,12 +258,10 @@ public class HeadlessMaiden : ArtifactBase
             else
                 lookForward.Normalize();
 
-            // Check if Maiden is inside player's forward view cone
             float dot = Vector3.Dot(lookForward, dirToMaiden);
             if (dot < cosThreshold)
                 continue;
 
-            // Optional wall/obstacle check: if obstructionMask is set, block vision behind walls
             if (obstructionMask.value != 0)
             {
                 if (Physics.Linecast(playerEyePos, maidenTargetPoint, obstructionMask, QueryTriggerInteraction.Ignore))
@@ -183,28 +318,23 @@ public class HeadlessMaiden : ArtifactBase
         }
         else
         {
-            // Fallback for offline/single-scene testing
             var found = FindObjectsByType<CharacterController>(FindObjectsSortMode.None);
             playerCache.AddRange(found);
         }
     }
 
-    // Required override from ArtifactBase: determines containment restored per actionId.
     protected override float ProcessSoothe(CharacterController player, int actionId)
     {
-        if (data == null)
+        if (Data == null)
             return 0f;
 
-        // Placeholder action mapping; customize actionIds (e.g., repair kit vs. ward kit)
-        return actionId switch
+        float restoreAmount = actionId switch
         {
-            1 => data.RecontainAmount,
-            _ => data.RecontainAmount * 0.5f
+            1 => Data.RecontainAmount,
+            _ => Data.RecontainAmount * 0.5f
         };
-    }
 
-    protected override void OnStateChangedLocal(ArtifactState prev, ArtifactState next)
-    {
-        // Client-side VFX/SFX hooks go here when containment state changes across the network.
+        Debug.Log($"[HeadlessMaiden] Soothe processed on server for {gameObject.name}: restoring {restoreAmount:F1} containment.");
+        return restoreAmount;
     }
 }

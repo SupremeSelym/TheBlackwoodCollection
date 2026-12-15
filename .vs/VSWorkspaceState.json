@@ -5,8 +5,10 @@
     "\\TheBlackwoodCollection",
     "\\TheBlackwoodCollection\\Assets",
     "\\TheBlackwoodCollection\\Assets\\Scripts",
+    "\\TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts",
+    "\\TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\Base Scripts",
     "\\TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts"
   ],
-  "SelectedNode": "\\TheBlackwoodCollection\\Assets\\Scripts\\Clock Scripts\\Clock.cs",
+  "SelectedNode": "\\TheBlackwoodCollection\\Assets\\Scripts\\Artifact Scripts\\Base Scripts\\ArtifactBase.cs",
   "PreviewInSolutionExplorer": false
 }
