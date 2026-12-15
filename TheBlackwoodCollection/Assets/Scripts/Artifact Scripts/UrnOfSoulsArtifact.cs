@@ -11,9 +11,9 @@ using UnityEngine;
 public class UrnOfSoulsArtifact : ArtifactBase
 {
 
-    //ActionId 1 is holding the soothe button on the urn
+    //ActionId 2 is the containment repair device tape
 
-    private const int HoldSootheAction = 1;
+    private const int RepairDeviceAction = 2;
 
     [Header("Soothe")]
     [Tooltip("Containment restored per soothe request. The player's hold code sends one request " + "every -0.1s, so 2 here is about 20 containment per second while holding.")]
@@ -55,11 +55,13 @@ public class UrnOfSoulsArtifact : ArtifactBase
         {
             return 0f;
         }
-        if(ActionId == HoldSootheAction)
+
+        if(ActionId == RepairDeviceAction)
         {
+
             return holdSootheAmount;
-       
         }
+
         return 0f;
 
     

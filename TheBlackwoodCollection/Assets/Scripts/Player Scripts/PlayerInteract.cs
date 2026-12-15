@@ -31,6 +31,9 @@ public class PlayerInteract : NetworkBehaviour
     [SerializeField] private float sootheInterval = 0.1f;
     private float nextSootheTime;
 
+    public ItemData repairDevice;
+    public int repairDeviceActionId = 2;
+
 
     private static readonly Key[] numberKeys =
     {
@@ -102,6 +105,8 @@ public class PlayerInteract : NetworkBehaviour
         if (Time.time < nextSootheTime) return;
         if (playerCamera == null) return;
 
+        if (!HoldingRepairDevice()) return;
+
         Transform cam = playerCamera.transform;
         if (Physics.Raycast(cam.position, cam.forward, out RaycastHit hit, interactDistance, interactionLayers,
             QueryTriggerInteraction.Ignore))
@@ -111,10 +116,25 @@ public class PlayerInteract : NetworkBehaviour
             if (artifact != null)
             {
 
-                artifact.RequestSootheRpc(1);
+                artifact.RequestSootheRpc(repairDeviceActionId);
                 nextSootheTime = Time.time + sootheInterval;
             }
         }
+    }
+
+    private bool HoldingRepairDevice()
+    {
+
+        if(repairDevice == null) return false;
+
+        int i = inventory.selectedSlot;
+        if (i < 0 || i >= inventory.slots.Length) return false;
+
+        InventorySlot slot = inventory.slots[i];
+
+        if (slot.IsEmpty) return false;
+
+        return inventory.database.GetItem(slot.itemId) == repairDevice;
     }
 
     // ---------- PICKUP ----------
