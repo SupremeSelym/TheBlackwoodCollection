@@ -101,6 +101,7 @@ GameObject:
   - component: {fileID: 7910103639996100983}
   - component: {fileID: 6270132749881434889}
   - component: {fileID: 3209391609230505477}
+  - component: {fileID: -8306250806812422744}
   m_Layer: 0
   m_Name: StoneApple
   m_TagString: Untagged
@@ -143,7 +144,7 @@ MonoBehaviour:
   Ownership: 1
   AlwaysReplicateAsRoot: 0
   SynchronizeTransform: 1
-  m_InScenePlaced: 1
+  m_InScenePlaced: 0
   ActiveSceneSynchronization: 0
   SceneMigrationSynchronization: 0
   SpawnWithObservers: 1
@@ -178,7 +179,31 @@ MonoBehaviour:
   DebugShowContainmentText: 0
   DebugTextPrefab: {fileID: 1507768099902417907, guid: 68dd2c62d4915844386e689570ed4635, type: 3}
   GravityRadius: 5
+  BaseGravityRadius: 5
+  MaxGravityRadius: 20
+  RadiusIncreaseRate: 1
   GravityMultiplier: -2
+--- !u!65 &-8306250806812422744
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4645799305809069025}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 1, y: 1, z: 1}
+  m_Center: {x: 0, y: 0, z: 0}
 --- !u!1 &6188709822733432533
 GameObject:
   m_ObjectHideFlags: 0

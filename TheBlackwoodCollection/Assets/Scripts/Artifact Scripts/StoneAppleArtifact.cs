@@ -1,5 +1,7 @@
 using System;
 using UnityEngine;
+using Unity.Netcode;
+using UnityEngine.InputSystem;
 
 public class StoneAppleArtifact : ArtifactBase
 {
@@ -8,6 +10,8 @@ public class StoneAppleArtifact : ArtifactBase
     [SerializeField][Min(0)] float MaxGravityRadius = 20f;
     [SerializeField][Min(0)] float RadiusIncreaseRate = 1f;
     [SerializeField] float GravityMultiplier = -2f;
+    [Tooltip("Keyboard key used for quick placeholder soothing near the Apple.")]
+    [SerializeField] private Key interactKey = Key.E;
     private double sin_value = 0.0;
 
     protected override void OnBreached()
@@ -24,15 +28,19 @@ public class StoneAppleArtifact : ArtifactBase
 
     protected override float ProcessSoothe(CharacterController player, int ActionId)
     {
+        float restore_amount = 0.0f;
         if (ActionId == 1)
         {
-            return 50f;
+            restore_amount = 50f;
         }
         else if (ActionId == 2)
         {
-            return 30f;
+            restore_amount = 30f;
         }
-        else return 0;
+        else restore_amount = 40f;
+
+        Debug.Log($"[StoneApple] Soothe processed on server for {gameObject.name}: restoring {restore_amount:F1} containment.");
+        return restore_amount;
     }
 
     void FixedUpdate()
@@ -61,5 +69,41 @@ public class StoneAppleArtifact : ArtifactBase
                     rb.AddForce(dist_mult * force_from_apple, ForceMode.Acceleration);
                 }   // Final force: range(2/3, 1) * range(0.5, 1) * GravityMultiplier * gravity)
         }
+    }
+
+    // Temporary interaction/soothing code pulled from Headless Maiden script.
+    private void LateUpdate()
+    {
+        if (!IsSpawned || NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+            return;
+
+        if (Keyboard.current != null && Keyboard.current[interactKey].wasPressedThisFrame)
+        {
+            TrySootheLocalPlayer(1);
+        }
+    }
+
+    public bool TrySootheLocalPlayer(int actionId = -1)
+    {
+        if (!IsSpawned || NetworkManager.Singleton == null)
+            return false;
+
+        NetworkObject localPlayerObj = NetworkManager.Singleton.LocalClient?.PlayerObject;
+        if (localPlayerObj == null)
+            return false;
+
+        CharacterController localCc = localPlayerObj.GetComponent<CharacterController>();
+        if (localCc == null)
+            return false;
+
+        float maxRange = data != null ? data.InteractRange : 3.5f;
+        float dist = Vector3.Distance(localCc.transform.position, transform.position);
+        if (dist > maxRange)
+            return false;
+
+        int resolvedActionId = actionId < 0 ? 0 : actionId;
+        Debug.Log($"[StoneApple] Interacted with {gameObject.name} (key={interactKey}, actionId={resolvedActionId}, distance={dist:F2}m, containment={Containment.Value:F1}).");
+        RequestSootheRpc(resolvedActionId);
+        return true;
     }
 }
