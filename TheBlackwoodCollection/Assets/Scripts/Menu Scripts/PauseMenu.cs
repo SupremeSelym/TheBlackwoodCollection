@@ -1,8 +1,9 @@
 
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.SceneManagement;
-using Unity.Netcode;
+using static System.Net.Mime.MediaTypeNames;
 
 public class PauseMenu : MonoBehaviour
 {
@@ -59,7 +60,7 @@ public class PauseMenu : MonoBehaviour
             Destroy(nm.gameObject);
         }
 
-        SceneManager.LoadScene("Main Menu Scene");
+        SceneManager.LoadScene("MainMenu");
     }
 
     public void QuitGame()
@@ -69,6 +70,10 @@ public class PauseMenu : MonoBehaviour
             NetworkManager.Singleton.Shutdown();
 
         Debug.Log("Quitting game...");
+#if UNITY_EDITOR
+        UnityEditor.EditorApplication.isPlaying = false;
+#else
         Application.Quit();
+#endif
     }
 }
