@@ -3561,7 +3561,7 @@ GameObject:
   - component: {fileID: 1649372107}
   - component: {fileID: 1649372108}
   m_Layer: 0
-  m_Name: Cylinder
+  m_Name: WidowArtifact
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -3650,6 +3650,7 @@ MonoBehaviour:
   onThrow:
     m_PersistentCalls:
       m_Calls: []
+  interactKey: 19
 --- !u!136 &1649372109
 CapsuleCollider:
   m_ObjectHideFlags: 0
